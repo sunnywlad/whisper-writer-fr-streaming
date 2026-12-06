@@ -126,12 +126,12 @@
 
     <div class="control">
       <div class="control-head"><label for="freq">Hauteur</label><span class="val" id="freqVal"></span></div>
-      <input id="freq" type="range" min="800" max="4200" step="1" value="2349">
+      <input id="freq" type="range" min="800" max="4200" step="1" value="3520">
     </div>
 
     <div class="control">
       <div class="control-head"><label for="decay">Résonance (plus bas = plus sec)</label><span class="val" id="decayVal"></span></div>
-      <input id="decay" type="range" min="25" max="320" step="1" value="105">
+      <input id="decay" type="range" min="25" max="320" step="1" value="173">
     </div>
 
     <div class="control">
@@ -141,7 +141,7 @@
 
     <div class="control">
       <div class="control-head"><label for="metal">Côté métallique</label><span class="val" id="metalVal"></span></div>
-      <input id="metal" type="range" min="0" max="180" step="1" value="100">
+      <input id="metal" type="range" min="0" max="180" step="1" value="79">
     </div>
 
     <div class="control">
@@ -151,12 +151,12 @@
 
     <div class="control">
       <div class="control-head"><label for="attack">Attaque (plus bas = plus net)</label><span class="val" id="attackVal"></span></div>
-      <input id="attack" type="range" min="0.2" max="8.0" step="0.1" value="0.6">
+      <input id="attack" type="range" min="0.2" max="8.0" step="0.1" value="3.5">
     </div>
 
     <div class="control">
       <div class="control-head"><label for="amp">Amplitude du fichier</label><span class="val" id="ampVal"></span></div>
-      <input id="amp" type="range" min="10" max="100" step="1" value="38">
+      <input id="amp" type="range" min="10" max="100" step="1" value="19">
     </div>
 
     <label class="toggle">
@@ -180,13 +180,13 @@
     const SAMPLE_RATE = 44100;
     const WHISPER_WRITER_VOLUME = 0.18;
     const DEFAULTS = {
-      freq: 2349,
-      decay: 105,
+      freq: 3520,
+      decay: 173,
       dur: 420,
-      metal: 100,
+      metal: 79,
       shimmer: 10,
-      attack: 0.6,
-      amp: 38,
+      attack: 3.5,
+      amp: 19,
     };
 
     const els = {
