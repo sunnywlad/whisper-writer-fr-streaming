@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Éditeur de tintement — WhisperWriter</title>
+  <style>
+    :root {
+      --bg: #111318;
+      --panel: #1a1d24;
+      --border: #2a2f3a;
+      --text: #e8ecf2;
+      --muted: #939cad;
+      --accent: #6ea8fe;
+      --accent-hover: #8bb9fe;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+    .sub {
+      margin: 0 0 18px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    canvas {
+      width: 100%;
+      height: 76px;
+      display: block;
+      background: #0d0f13;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 18px;
+    }
+    .control {
+      margin-bottom: 14px;
+    }
+    .control-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      margin-bottom: 5px;
+    }
+    .val {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 14px 0 18px;
+      cursor: pointer;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #232833;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover { background: #2c3240; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b1019;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    .hint {
+      margin: 14px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    code {
+      color: var(--text);
+      background: #0d0f13;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Tintement WhisperWriter</h1>
+    <p class="sub">Espace pour écouter. Le fichier exporté remplace directement <code>assets/chime.wav</code>.</p>
+
+    <canvas id="wave" width="472" height="76"></canvas>
+
+    <div class="control">
+      <div class="control-head"><label for="freq">Hauteur</label><span class="val" id="freqVal"></span></div>
+      <input id="freq" type="range" min="800" max="4200" step="1" value="2349">
+    </div>
+
+    <div class="control">
+      <div class="control-head"><label for="decay">Résonance (plus bas = plus sec)</label><span class="val" id="decayVal"></span></div>
+      <input id="decay" type="range" min="25" max="320" step="1" value="105">
+    </div>
+
+    <div class="control">
+      <div class="control-head"><label for="dur">Durée totale</label><span class="val" id="durVal"></span></div>
+      <input id="dur" type="range" min="100" max="900" step="10" value="420">
+    </div>
+
+    <div class="control">
+      <div class="control-head"><label for="metal">Côté métallique</label><span class="val" id="metalVal"></span></div>
+      <input id="metal" type="range" min="0" max="180" step="1" value="100">
+    </div>
+
+    <div class="control">
+      <div class="control-head"><label for="shimmer">Battement cristallin</label><span class="val" id="shimmerVal"></span></div>
+      <input id="shimmer" type="range" min="0" max="50" step="1" value="10">
+    </div>
+
+    <div class="control">
+      <div class="control-head"><label for="attack">Attaque (plus bas = plus net)</label><span class="val" id="attackVal"></span></div>
+      <input id="attack" type="range" min="0.2" max="8.0" step="0.1" value="0.6">
+    </div>
+
+    <div class="control">
+      <div class="control-head"><label for="amp">Amplitude du fichier</label><span class="val" id="ampVal"></span></div>
+      <input id="amp" type="range" min="10" max="100" step="1" value="38">
+    </div>
+
+    <label class="toggle">
+      <input id="autoPlay" type="checkbox" checked>
+      Écouter automatiquement à chaque relâchement de curseur
+    </label>
+
+    <div class="actions">
+      <button class="primary" id="playBtn">Écouter</button>
+      <button id="exportBtn">Télécharger chime.wav</button>
+      <button id="resetBtn">Réinitialiser</button>
+    </div>
+
+    <p class="hint">
+      L'écoute simule le volume de WhisperWriter (<code>18 %</code>). Une fois satisfait, place le fichier téléchargé dans
+      <code>assets/chime.wav</code> : pas besoin de relancer WhisperWriter.
+    </p>
+  </main>
+
+  <script>
+    const SAMPLE_RATE = 44100;
+    const WHISPER_WRITER_VOLUME = 0.18;
+    const DEFAULTS = {
+      freq: 2349,
+      decay: 105,
+      dur: 420,
+      metal: 100,
+      shimmer: 10,
+      attack: 0.6,
+      amp: 38,
+    };
+
+    const els = {
+      freq: document.getElementById('freq'),
+      decay: document.getElementById('decay'),
+      dur: document.getElementById('dur'),
+      metal: document.getElementById('metal'),
+      shimmer: document.getElementById('shimmer'),
+      attack: document.getElementById('attack'),
+      amp: document.getElementById('amp'),
+      autoPlay: document.getElementById('autoPlay'),
+      wave: document.getElementById('wave'),
+    };
+
+    let audioCtx = null;
+
+    function getParams() {
+      return {
+        freq: Number(els.freq.value),
+        decay: Number(els.decay.value) / 1000,
+        dur: Number(els.dur.value) / 1000,
+        metal: Number(els.metal.value) / 100,
+        shimmer: Number(els.shimmer.value) / 100,
+        attack: Number(els.attack.value) / 1000,
+        amp: Number(els.amp.value) / 100,
+      };
+    }
+
+    function updateLabels() {
+      document.getElementById('freqVal').textContent = `${els.freq.value} Hz`;
+      document.getElementById('decayVal').textContent = `${els.decay.value} ms`;
+      document.getElementById('durVal').textContent = `${els.dur.value} ms`;
+      document.getElementById('metalVal').textContent = `${els.metal.value} %`;
+      document.getElementById('shimmerVal').textContent = `${els.shimmer.value} %`;
+      document.getElementById('attackVal').textContent = `${Number(els.attack.value).toFixed(1)} ms`;
+      document.getElementById('ampVal').textContent = `${els.amp.value} %`;
+    }
+
+    function synthesize(p) {
+      const n = Math.max(1, Math.floor(SAMPLE_RATE * p.dur));
+      const samples = new Float32Array(n);
+      const twoPi = 2 * Math.PI;
+      const tailN = Math.min(n, Math.floor(0.03 * SAMPLE_RATE));
+      let peak = 0;
+
+      for (let i = 0; i < n; i++) {
+        const t = i / SAMPLE_RATE;
+        let att = Math.min(1, t / p.attack);
+        att = 0.5 * (1 - Math.cos(Math.PI * att));
+
+        let s =
+          0.46 * Math.sin(twoPi * p.freq * t) * Math.exp(-t / p.decay) +
+          p.shimmer * Math.sin(twoPi * (p.freq * 1.0014) * t) * Math.exp(-t / (p.decay * 0.86)) +
+          p.metal * (
+            0.22 * Math.sin(twoPi * (p.freq * 2.0) * t) * Math.exp(-t / (p.decay * 0.52)) +
+            0.14 * Math.sin(twoPi * (p.freq * 2.756) * t) * Math.exp(-t / (p.decay * 0.36)) +
+            0.06 * Math.sin(twoPi * (p.freq * 3.89) * t) * Math.exp(-t / (p.decay * 0.19)) +
+            0.03 * Math.sin(twoPi * (p.freq * 5.404) * t) * Math.exp(-t / (p.decay * 0.11))
+          );
+
+        s *= att;
+        if (i >= n - tailN) {
+          s *= (n - 1 - i) / Math.max(1, tailN - 1);
+        }
+        samples[i] = s;
+        const abs = Math.abs(s);
+        if (abs > peak) peak = abs;
+      }
+
+      if (peak > 0) {
+        const scale = p.amp / peak;
+        for (let i = 0; i < n; i++) samples[i] *= scale;
+      }
+      return samples;
+    }
+
+    function drawWave(samples) {
+      const canvas = els.wave;
+      const ctx = canvas.getContext('2d');
+      const { width, height } = canvas;
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.strokeStyle = '#232833';
+      ctx.beginPath();
+      ctx.moveTo(0, height / 2);
+      ctx.lineTo(width, height / 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#6ea8fe';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      const step = Math.max(1, Math.floor(samples.length / width));
+      for (let x = 0; x < width; x++) {
+        const start = x * step;
+        let maxAbs = 0;
+        for (let j = start; j < start + step && j < samples.length; j++) {
+          const v = Math.abs(samples[j]);
+          if (v > maxAbs) maxAbs = v;
+        }
+        const y = maxAbs * (height * 0.44);
+        ctx.moveTo(x + 0.5, height / 2 - y);
+        ctx.lineTo(x + 0.5, height / 2 + y);
+      }
+      ctx.stroke();
+    }
+
+    function play() {
+      const samples = synthesize(getParams());
+      drawWave(samples);
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const buf = audioCtx.createBuffer(1, samples.length, SAMPLE_RATE);
+      buf.copyToChannel(samples, 0);
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = WHISPER_WRITER_VOLUME;
+      src.connect(gain);
+      gain.connect(audioCtx.destination);
+      src.start();
+    }
+
+    function encodeWav(samples) {
+      const byteLength = 44 + samples.length * 2;
+      const buffer = new ArrayBuffer(byteLength);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, SAMPLE_RATE, true);
+      view.setUint32(28, SAMPLE_RATE * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, samples.length * 2, true);
+
+      let off = 44;
+      for (let i = 0; i < samples.length; i++, off += 2) {
+        const clamped = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(off, Math.round(clamped * 32767), true);
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function exportWav() {
+      const blob = encodeWav(synthesize(getParams()));
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'chime.wav';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function reset() {
+      for (const [k, v] of Object.entries(DEFAULTS)) els[k].value = v;
+      updateLabels();
+      drawWave(synthesize(getParams()));
+      play();
+    }
+
+    for (const key of Object.keys(DEFAULTS)) {
+      els[key].addEventListener('input', () => {
+        updateLabels();
+        drawWave(synthesize(getParams()));
+      });
+      els[key].addEventListener('change', () => {
+        if (els.autoPlay.checked) play();
+      });
+    }
+
+    document.getElementById('playBtn').addEventListener('click', play);
+    document.getElementById('exportBtn').addEventListener('click', exportWav);
+    document.getElementById('resetBtn').addEventListener('click', reset);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && e.target.tagName !== 'BUTTON') {
+        e.preventDefault();
+        play();
+      }
+    });
+
+    updateLabels();
+    drawWave(synthesize(getParams()));
+  </script>
+</body>
+</html>
