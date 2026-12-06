@@ -166,6 +166,7 @@ class WhisperWriterApp(QObject):
         use_streaming = ConfigManager.get_config_value('recording_options', 'use_streaming')
         if recording_mode == 'continuous' and use_streaming:
             self.result_thread = StreamingASRThread(self.local_model)
+            self.result_thread.sessionFinished.connect(self.on_streaming_finished)
         else:
             self.result_thread = ResultThread(self.local_model)
         if not ConfigManager.get_config_value('misc', 'hide_status_window'):
@@ -185,18 +186,32 @@ class WhisperWriterApp(QObject):
         if self.result_thread and self.result_thread.isRunning():
             self.result_thread.stop()
 
+    def _play_completion_sound(self):
+        """Play a soft sound when transcription completes, if enabled."""
+        if not ConfigManager.get_config_value('misc', 'noise_on_completion'):
+            return
+        try:
+            player = AudioPlayer(os.path.join('assets', 'beep.wav'))
+            player.volume = 20
+            player.play(block=True)
+        except Exception as exc:
+            ConfigManager.console_print(f'Could not play completion sound: {exc}')
+
+    def on_streaming_finished(self):
+        """Play the completion sound once a streaming session has finished draining."""
+        self._play_completion_sound()
+
     def on_transcription_complete(self, result):
         """
         When the transcription is complete, type the result and start listening for the activation key again.
         """
         self.input_simulator.typewrite(result)
 
-        if ConfigManager.get_config_value('misc', 'noise_on_completion'):
-            AudioPlayer(os.path.join('assets', 'beep.wav')).play(block=True)
-
         if isinstance(self.result_thread, StreamingASRThread):
-            # The producer never stopped, so there is nothing to restart here.
+            # Mid-stream chunks stay silent; on_streaming_finished plays once after drain.
             return
+
+        self._play_completion_sound()
 
         if ConfigManager.get_config_value('recording_options', 'recording_mode') == 'continuous':
             self.start_result_thread()

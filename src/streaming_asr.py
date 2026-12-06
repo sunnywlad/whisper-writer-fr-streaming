@@ -205,10 +205,12 @@ class StreamingASRThread(QThread):
     Signals:
         statusSignal: 'listening', 'listening:<seconds behind>', 'idle', 'error'.
         resultSignal: one block of newly *confirmed* text, in spoken order.
+        sessionFinished: emitted once after a normal stop finishes draining the tail.
     """
 
     statusSignal = pyqtSignal(str)
     resultSignal = pyqtSignal(str)
+    sessionFinished = pyqtSignal()
 
     def __init__(self, local_model=None):
         """
@@ -497,6 +499,7 @@ class StreamingASRThread(QThread):
             traceback.print_exc()
             return
         self._emit_confirmed(tail, final=True)
+        self.sessionFinished.emit()
 
     def _step(self, online, audio):
         """Insert one block of audio and emit whatever it confirms.
