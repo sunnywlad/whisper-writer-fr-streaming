@@ -4,7 +4,7 @@ import threading
 import time
 from audioplayer import AudioPlayer
 from pynput.keyboard import Controller
-from PyQt5.QtCore import QObject, QProcess
+from PyQt5.QtCore import QObject, QProcess, QTimer
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QAction, QMessageBox
 
@@ -206,9 +206,19 @@ class WhisperWriterApp(QObject):
         threading.Thread(target=_play, name='ww-completion-sound', daemon=True).start()
 
     def on_streaming_finished(self):
-        """Play the completion sound after the status card has closed."""
+        """Play the completion sound after the status card closes and queued typing finishes."""
         QApplication.processEvents()
-        self._play_completion_sound()
+        delay_ms = int(self.input_simulator.remaining_typing_seconds() * 1000)
+
+        def _play_if_still_idle():
+            if self.result_thread and self.result_thread.isRunning():
+                return
+            self._play_completion_sound()
+
+        if delay_ms > 0:
+            QTimer.singleShot(delay_ms, _play_if_still_idle)
+        else:
+            _play_if_still_idle()
 
     def on_transcription_complete(self, result):
         """

@@ -30,6 +30,7 @@ class InputSimulator:
         """
         self.input_method = ConfigManager.get_config_value('post_processing', 'input_method')
         self.dotool_process = None
+        self._dotool_done_at = 0.0
 
         if self.input_method == 'pynput':
             self.keyboard = PynputController()
@@ -106,9 +107,26 @@ class InputSimulator:
             interval (float): The interval between keystrokes in seconds.
         """
         assert self.dotool_process and self.dotool_process.stdin
-        self.dotool_process.stdin.write(f"typedelay {interval * 1000}\n")
+        delay = float(interval or 0.0)
+        self.dotool_process.stdin.write(f"typedelay {delay * 1000}\n")
         self.dotool_process.stdin.write(f"type {text}\n")
         self.dotool_process.stdin.flush()
+
+        # dotool types asynchronously from its stdin queue (typedelay + default
+        # ~8ms typehold + modifier/dead-key overhead on French text). Track when
+        # the queued text is expected to finish appearing on screen.
+        now = time.monotonic()
+        per_char = delay + 0.012
+        self._dotool_done_at = max(now, self._dotool_done_at) + len(text) * per_char
+
+    def remaining_typing_seconds(self):
+        """Estimated seconds until asynchronously queued keystrokes finish typing."""
+        if self.input_method != 'dotool':
+            return 0.0
+        remaining = self._dotool_done_at - time.monotonic()
+        if remaining <= 0:
+            return 0.0
+        return remaining + 0.08
 
     def cleanup(self):
         """
