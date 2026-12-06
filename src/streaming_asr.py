@@ -279,6 +279,7 @@ class StreamingASRThread(QThread):
 
     def run(self):
         """Build the ASR exactly once, start the producer, then stream."""
+        completed_cleanly = False
         try:
             recording_options = ConfigManager.get_config_section('recording_options')
             configured_rate = int(recording_options.get('sample_rate') or SAMPLE_RATE)
@@ -315,7 +316,7 @@ class StreamingASRThread(QThread):
                                               daemon=True)
             self._producer.start()
             self._emit_status('listening')
-            self._consume(online)
+            completed_cleanly = self._consume(online)
         except Exception:
             traceback.print_exc()
             self._emit_status('error')
@@ -326,6 +327,8 @@ class StreamingASRThread(QThread):
                 if self._producer.is_alive():
                     ConfigManager.console_print('Audio producer did not stop within 2s.')
             self._emit_status('idle')
+            if completed_cleanly:
+                self.sessionFinished.emit()
 
     def _consume(self, online):
         """Feed the processor and emit whatever LocalAgreement confirms.
@@ -490,16 +493,16 @@ class StreamingASRThread(QThread):
 
         if self._abort.is_set():
             ConfigManager.console_print('Streaming ASR aborted; backlog dropped.')
-            return
+            return False
 
         # Nothing spoken before the stop may be lost: flush the held-back tail.
         try:
             tail = online.finish()
         except Exception:
             traceback.print_exc()
-            return
+            return False
         self._emit_confirmed(tail, final=True)
-        self.sessionFinished.emit()
+        return True
 
     def _step(self, online, audio):
         """Insert one block of audio and emit whatever it confirms.

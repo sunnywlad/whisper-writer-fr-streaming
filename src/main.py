@@ -1,5 +1,6 @@
 import os
 import sys
+import threading
 import time
 from audioplayer import AudioPlayer
 from pynput.keyboard import Controller
@@ -187,18 +188,26 @@ class WhisperWriterApp(QObject):
             self.result_thread.stop()
 
     def _play_completion_sound(self):
-        """Play a soft sound when transcription completes, if enabled."""
+        """Play a soft chime once transcription and UI cleanup are complete."""
         if not ConfigManager.get_config_value('misc', 'noise_on_completion'):
             return
-        try:
-            player = AudioPlayer(os.path.join('assets', 'beep.wav'))
-            player.volume = 20
-            player.play(block=True)
-        except Exception as exc:
-            ConfigManager.console_print(f'Could not play completion sound: {exc}')
+        sound_path = os.path.join('assets', 'chime.wav')
+        if not os.path.exists(sound_path):
+            sound_path = os.path.join('assets', 'beep.wav')
+
+        def _play():
+            try:
+                player = AudioPlayer(sound_path)
+                player.volume = 18
+                player.play(block=True)
+            except Exception as exc:
+                ConfigManager.console_print(f'Could not play completion sound: {exc}')
+
+        threading.Thread(target=_play, name='ww-completion-sound', daemon=True).start()
 
     def on_streaming_finished(self):
-        """Play the completion sound once a streaming session has finished draining."""
+        """Play the completion sound after the status card has closed."""
+        QApplication.processEvents()
         self._play_completion_sound()
 
     def on_transcription_complete(self, result):
