@@ -112,21 +112,17 @@ class InputSimulator:
         self.dotool_process.stdin.write(f"type {text}\n")
         self.dotool_process.stdin.flush()
 
-        # dotool types asynchronously from its stdin queue (typedelay + default
-        # ~8ms typehold + modifier/dead-key overhead on French text). Track when
-        # the queued text is expected to finish appearing on screen.
+        # dotool types asynchronously from its stdin queue at typedelay per
+        # character (default typehold is 0ms, plus minimal uinput/modifier overhead).
         now = time.monotonic()
-        per_char = delay + 0.012
+        per_char = delay + 0.002
         self._dotool_done_at = max(now, self._dotool_done_at) + len(text) * per_char
 
     def remaining_typing_seconds(self):
         """Estimated seconds until asynchronously queued keystrokes finish typing."""
         if self.input_method != 'dotool':
             return 0.0
-        remaining = self._dotool_done_at - time.monotonic()
-        if remaining <= 0:
-            return 0.0
-        return remaining + 0.08
+        return max(0.0, self._dotool_done_at - time.monotonic())
 
     def cleanup(self):
         """
